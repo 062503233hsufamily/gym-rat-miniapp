@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>GYM Rat Fitness Tracker — 每日打卡</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: #111315;
+      --card: #1d2126;
+      --card-2: #262b32;
+      --border: #323842;
+      --text: #f3f5f8;
+      --muted: #9aa3ae;
+      --green: #22c55e;
+      --green-bg: rgba(34, 197, 94, 0.18);
+      --yellow: #eab308;
+      --yellow-bg: rgba(234, 179, 8, 0.18);
+      --red: #ef4444;
+      --red-bg: rgba(239, 68, 68, 0.2);
+      --teal: #2dd4bf;
+      --orange: #f59e0b;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      padding: 14px 14px 96px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "PingFang TC", sans-serif;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .title { font-size: 20px; font-weight: 800; letter-spacing: 0.2px; }
+    .date-pill {
+      font-size: 12px;
+      color: var(--teal);
+      background: rgba(45, 212, 191, 0.12);
+      border: 1px solid rgba(45, 212, 191, 0.3);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .card-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .mode-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 11px 8px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn.active-teal {
+      background: rgba(45, 212, 191, 0.2);
+      border-color: var(--teal);
+      color: #a7f3d0;
+    }
+    .stepper {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .stepper input {
+      flex: 1;
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      color: var(--text);
+      font-size: 20px;
+      font-weight: 800;
+      text-align: center;
+      padding: 10px;
+      outline: none;
+    }
+    .stepper input:focus { border-color: var(--teal); }
+    .step-btn {
+      min-width: 52px;
+      padding: 12px 10px;
+      font-size: 15px;
+    }
+    .hint { font-size: 12px; color: var(--muted); margin-top: 8px; }
+    .metric-row { margin-bottom: 12px; }
+    .metric-row:last-child { margin-bottom: 0; }
+    .metric-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 14px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+    .metric-sub { font-size: 12px; color: var(--muted); font-weight: 500; }
+    .scale-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+    }
+    .score-btn {
+      padding: 10px 4px;
+      font-size: 13px;
+      border-radius: 10px;
+      line-height: 1.2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+    .score-btn small { font-size: 10px; font-weight: 500; opacity: 0.85; }
+    .score-btn.sel-green { background: var(--green-bg); border-color: var(--green); color: #86efac; }
+    .score-btn.sel-yellow { background: var(--yellow-bg); border-color: var(--yellow); color: #fde047; }
+    .score-btn.sel-red { background: var(--red-bg); border-color: var(--red); color: #fca5a5; }
+    .hooper-bar {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .pro-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .pro-btn { padding: 10px 4px; font-size: 13px; }
+    .pro-summary {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .clear-link {
+      background: none;
+      border: none;
+      color: var(--orange);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .srpe-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .field-box label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .field-box input {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      padding: 10px;
+      font-size: 15px;
+      font-weight: 700;
+      outline: none;
+    }
+    .submit-bar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 12px 14px calc(12px + env(safe-area-inset-bottom));
+      background: rgba(17, 19, 21, 0.94);
+      backdrop-filter: blur(8px);
+      border-top: 1px solid var(--border);
+    }
+    .submit-btn {
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #10b981, #14b8a6);
+      color: #06281e;
+      font-size: 16px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+    .submit-btn:active { transform: scale(0.99); }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="title">🐀 GYM Rat 打卡</div>
+    <div class="date-pill" id="clockPill">--</div>
+  </div>
+
+  <!-- 1. Training / Rest Day -->
+  <div class="card">
+    <div class="card-title">
+      <span>今日型態（自動切換蛋白目標）</span>
+      <span id="targetPreview" style="color: var(--teal);"></span>
+    </div>
+    <div class="mode-grid">
+      <button class="btn" id="btnTrain" onclick="setMode(true)">🏋️ 有練日 (2.0×)</button>
+      <button class="btn" id="btnRest" onclick="setMode(false)">🛋️ 休息日 (1.5×)</button>
+    </div>
+  </div>
+
+  <!-- 2. Fasted Bodyweight + Optional Sleep -->
+  <div class="card">
+    <div class="card-title">
+      <span>⚖️ 空腹體重 (kg)</span>
+      <button class="clear-link" onclick="clearField('bwInput')">不填</button>
+    </div>
+    <div class="stepper">
+      <button class="btn step-btn" onclick="stepVal('bwInput', -0.1, 1)">-0.1</button>
+      <input id="bwInput" type="number" step="0.1" inputmode="decimal" placeholder="例如 82.4" oninput="updatePreviews()" />
+      <button class="btn step-btn" onclick="stepVal('bwInput', 0.1, 1)">+0.1</button>
+    </div>
+    <div class="hint">會記住上次體重，早上點 ±0.1 微調即可；若本次不記體重可點右上「不填」。</div>
+  </div>
+
+  <!-- 3. CSCS Subjective Wellness (Hooper Index) -->
+  <div class="card">
+    <div class="card-title">
+      <span>🧠 疲勞覺察與恢復（點下去即亮燈）</span>
+      <button class="clear-link" onclick="clearWellness()">清空</button>
+    </div>
+    <div id="wellnessContainer"></div>
+    <div class="hooper-bar">
+      <span id="hooperText">Hooper Index：填完前 4 項自動顯示</span>
+      <span id="hooperLamp">⚪</span>
+    </div>
+  </div>
+
+  <!-- 4. Quick Protein Add -->
+  <div class="card">
+    <div class="card-title">
+      <span>🥩 本次新增蛋白質 (g)</span>
+      <button class="clear-link" onclick="resetProteinAdd()">歸零</button>
+    </div>
+    <div class="pro-grid">
+      <button class="btn pro-btn" onclick="addProtein(20)">+20</button>
+      <button class="btn pro-btn" onclick="addProtein(25)">+25</button>
+      <button class="btn pro-btn" onclick="addProtein(30)">+30</button>
+      <button class="btn pro-btn" onclick="addProtein(40)">+40</button>
+      <button class="btn pro-btn" onclick="addProtein(50)">+50</button>
+    </div>
+    <div class="pro-summary">
+      <span>本次累計：<span id="proAdded" style="color: var(--teal);">0</span> g</span>
+      <input id="proNote" type="text" placeholder="備註（如 乳清/雞胸）" style="width: 52%; background: var(--card-2); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 6px 8px; font-size: 13px;" />
+    </div>
+  </div>
+
+  <!-- 5. Optional Sleep & sRPE -->
+  <div class="card">
+    <div class="card-title">
+      <span>😴 手動睡眠 / 🔥 sRPE 負荷（皆選填）</span>
+    </div>
+    <div class="srpe-grid">
+      <div class="field-box">
+        <label>睡眠時數 (有 Garmin 可留空)</label>
+        <input id="sleepInput" type="number" step="0.1" inputmode="decimal" placeholder="例如 7.5" />
+      </div>
+      <div class="field-box">
+        <label>痠痛部位（選填）</label>
+        <input id="regionInput" type="text" placeholder="例如 股四頭/下背" />
+      </div>
+      <div class="field-box">
+        <label>訓練 sRPE (0-10)</label>
+        <input id="srpeInput" type="number" step="0.5" inputmode="decimal" placeholder="例如 8" />
+      </div>
+      <div class="field-box">
+        <label>訓練分鐘數</label>
+        <input id="durInput" type="number" step="5" inputmode="numeric" placeholder="例如 60" />
+      </div>
+    </div>
+  </div>
+
+  <div class="submit-bar">
+    <button class="submit-btn" onclick="submitCheckin()">✅ 送出打卡（自動保留此刻時間）</button>
+  </div>
+
+  <script>
+    const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+    }
+
+    const METRICS = [
+      { key: "sleep_quality", label: "睡眠品質", goodHigh: true, labels: ["很差", "偏差", "普通", "不錯", "極佳"] },
+      { key: "fatigue", label: "主觀疲勞", goodHigh: false, labels: ["飽滿", "輕鬆", "普通", "很累", "極累"] },
+      { key: "soreness", label: "肌肉痠痛", goodHigh: false, labels: ["無感", "微痠", "普通", "明顯", "劇痠"] },
+      { key: "stress", label: "心理壓力", goodHigh: false, labels: ["輕鬆", "略低", "普通", "偏高", "極大"] },
+      { key: "appetite", label: "今日食慾", goodHigh: true, labels: ["很差", "偏差", "普通", "不錯", "很好"] },
+    ];
+
+    const state = {
+      training_day: null, // null = don't override, true = training, false = rest
+      scores: {},
+      protein_add: 0,
+    };
+
+    function updateClock() {
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, "0");
+      document.getElementById("clockPill").textContent =
+        `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+    }
+    updateClock();
+    setInterval(updateClock, 15000);
+
+    // Pre-fill last bodyweight from localStorage for effortless ±0.1 adjustment
+    const savedBw = localStorage.getItem("gym_rat_last_bw");
+    if (savedBw) document.getElementById("bwInput").value = savedBw;
+
+    function setMode(isTrain) {
+      state.training_day = state.training_day === isTrain ? null : isTrain;
+      document.getElementById("btnTrain").classList.toggle("active-teal", state.training_day === true);
+      document.getElementById("btnRest").classList.toggle("active-teal", state.training_day === false);
+      updatePreviews();
+    }
+
+    function stepVal(id, delta, decimals) {
+      const el = document.getElementById(id);
+      const cur = parseFloat(el.value);
+      const next = (isNaN(cur) ? 75.0 : cur) + delta;
+      el.value = Math.max(20, Math.min(300, next)).toFixed(decimals);
+      updatePreviews();
+    }
+
+    function clearField(id) {
+      document.getElementById(id).value = "";
+      updatePreviews();
+    }
+
+    function renderWellness() {
+      const container = document.getElementById("wellnessContainer");
+      container.innerHTML = "";
+      for (const m of METRICS) {
+        const cur = state.scores[m.key];
+        const row = document.createElement("div");
+        row.className = "metric-row";
+        row.innerHTML = `
+          <div class="metric-head">
+            <span>${m.label}</span>
+            <span class="metric-sub">${cur ? `${cur}/5 · ${m.labels[cur - 1]}` : "未選"}</span>
+          </div>
+          <div class="scale-grid">
+            ${[1, 2, 3, 4, 5].map((n) => {
+              let cls = "btn score-btn";
+              if (cur === n) {
+                const isGreen = m.goodHigh ? n >= 4 : n <= 2;
+                const isRed = m.goodHigh ? n <= 2 : n >= 4;
+                cls += isGreen ? " sel-green" : (isRed ? " sel-red" : " sel-yellow");
+              }
+              return `<button class="${cls}" onclick="pickScore('${m.key}', ${n})"><span>${n}</span><small>${m.labels[n - 1]}</small></button>`;
+            }).join("")}
+          </div>
+        `;
+        container.appendChild(row);
+      }
+      updateHooper();
+    }
+
+    function pickScore(key, val) {
+      state.scores[key] = state.scores[key] === val ? undefined : val;
+      if (tg && tg.HapticFeedback) tg.HapticFeedback.selectionChanged();
+      renderWellness();
+    }
+
+    function clearWellness() {
+      state.scores = {};
+      renderWellness();
+    }
+
+    function updateHooper() {
+      const { sleep_quality, fatigue, soreness, stress } = state.scores;
+      const textEl = document.getElementById("hooperText");
+      const lampEl = document.getElementById("hooperLamp");
+      if (sleep_quality && fatigue && soreness && stress) {
+        const h = (6 - sleep_quality) + fatigue + soreness + stress;
+        textEl.textContent = `Hooper Index：${h} / 20`;
+        lampEl.textContent = h >= 14 ? "🔴 建議減量" : (h >= 10 ? "🟡 留意疲勞" : "🟢 恢復良好");
+      } else {
+        textEl.textContent = "Hooper Index：填完前 4 項自動顯示";
+        lampEl.textContent = "⚪";
+      }
+    }
+
+    function addProtein(g) {
+      state.protein_add = Math.round((state.protein_add + g) * 10) / 10;
+      document.getElementById("proAdded").textContent = state.protein_add;
+      if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred("light");
+    }
+
+    function resetProteinAdd() {
+      state.protein_add = 0;
+      document.getElementById("proAdded").textContent = "0";
+    }
+
+    function updatePreviews() {
+      const bw = parseFloat(document.getElementById("bwInput").value);
+      const targetEl = document.getElementById("targetPreview");
+      if (!isNaN(bw) && bw >= 20) {
+        if (state.training_day === true) {
+          targetEl.textContent = `目標 ${(bw * 2.0).toFixed(1)} g`;
+        } else if (state.training_day === false) {
+          targetEl.textContent = `目標 ${(bw * 1.5).toFixed(1)} g`;
+        } else {
+          targetEl.textContent = `2.0× ${(bw * 2.0).toFixed(0)}g / 1.5× ${(bw * 1.5).toFixed(0)}g`;
+        }
+      } else {
+        targetEl.textContent = "";
+      }
+    }
+
+    function submitCheckin() {
+      const bwRaw = document.getElementById("bwInput").value.trim();
+      const sleepRaw = document.getElementById("sleepInput").value.trim();
+      const srpeRaw = document.getElementById("srpeInput").value.trim();
+      const durRaw = document.getElementById("durInput").value.trim();
+      const region = document.getElementById("regionInput").value.trim();
+      const proNote = document.getElementById("proNote").value.trim();
+
+      const payload = {
+        kind: "gym_rat_checkin",
+        sent_at_epoch: Math.floor(Date.now() / 1000),
+      };
+
+      if (state.training_day !== null) payload.training_day = state.training_day;
+      if (bwRaw) {
+        const bw = parseFloat(bwRaw);
+        if (!isNaN(bw)) {
+          payload.bodyweight = bw;
+          localStorage.setItem("gym_rat_last_bw", bwRaw);
+        }
+      }
+      if (sleepRaw) {
+        const sl = parseFloat(sleepRaw);
+        if (!isNaN(sl)) payload.sleep_h = sl;
+      }
+      for (const m of METRICS) {
+        if (state.scores[m.key]) payload[m.key] = state.scores[m.key];
+      }
+      if (state.protein_add > 0) {
+        payload.protein_g = state.protein_add;
+        if (proNote) payload.protein_note = proNote;
+      }
+      if (srpeRaw) payload.session_rpe = parseFloat(srpeRaw);
+      if (durRaw) payload.duration_min = parseInt(durRaw, 10);
+      if (region) payload.soreness_region = region;
+
+      if (Object.keys(payload).length <= 2) {
+        alert("請至少填寫一項資料再送出喔！");
+        return;
+      }
+
+      const serialized = JSON.stringify(payload);
+      if (tg) {
+        tg.sendData(serialized);
+      } else {
+        alert("本機瀏覽器預覽模式，將送出資料：\n" + serialized);
+      }
+    }
+
+    renderWellness();
+    updatePreviews();
+  </script>
+</body>
+</html>
