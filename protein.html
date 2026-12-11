@@ -452,8 +452,28 @@
 
     const dayPick = document.getElementById("dayPick");
     dayPick.value = todayISO(); dayPick.max = todayISO();
+    // Bot 帶來的近兩週已存資料：換日期時帶入
+    const HIST = {};
+    for (const row of (new URLSearchParams(location.hash.slice(1)).get("h") || "").split(";")) {
+      const f = row.split("~");
+      if (f.length < 9) continue;
+      const n = (x) => (x === "" ? null : parseFloat(x));
+      HIST[f[0]] = { bw: n(f[1]), sleep_quality: n(f[2]), fatigue: n(f[3]), soreness: n(f[4]), stress: n(f[5]), appetite: n(f[6]), p: n(f[7]) || 0, tr: f[8] === "1" };
+    }
+    const curDay = () => dayPick.value || todayISO();
+    const mdLabel = (d) => d.slice(5).replace("-", "/");
+    function sendWithToast(data) {   // 送出後 Telegram 會關掉網頁，先讓人看到已送出
+      let t = document.getElementById("sendToast");
+      if (!t) {
+        t = document.createElement("div"); t.id = "sendToast";
+        t.style.cssText = "position:fixed;left:16px;right:16px;bottom:96px;padding:14px;border-radius:12px;background:#1e2127;border:1px solid #7ae034;color:#f5f6f8;font-size:16px;text-align:center;z-index:99";
+        document.body.appendChild(t);
+      }
+      t.textContent = "已送出，聊天室會回覆「上傳成功」";
+      if (tg) setTimeout(() => tg.sendData(data), 700); else alert("Preview:\n" + data);
+    }
     function pickedDay() { return dayPick.value && dayPick.value < todayISO() ? dayPick.value : null; }
-    dayPick.addEventListener("change", () => { dayPick.classList.toggle("past", !!pickedDay()); renderAll(); });
+    dayPick.addEventListener("change", () => { dayPick.classList.toggle("past", !!pickedDay()); applyDay(); });
     updateClock();
     setInterval(updateClock, 15000);
 
@@ -485,6 +505,16 @@
 
     const daily = loadDailyState();
     const sessionEntries = [];
+
+    const todayDaily = { ...daily };
+    function applyDay() {   // 換日期：顯示那天已存的蛋白質總量
+      const h = HIST[curDay()];
+      if (curDay() === todayISO()) Object.assign(daily, todayDaily);
+      else { daily.logged = h ? h.p : 0; daily.isTrain = h ? h.tr : false; }
+      document.querySelector('[aria-label="今日蛋白質進度"] .section-label').textContent =
+        curDay() === todayISO() ? "今日蛋白質" : `${mdLabel(curDay())} 蛋白質（已存 ${daily.logged} g）`;
+      renderAll();
+    }
 
     function getTargetG() {
       const bw = parseFloat(localStorage.getItem("gym_rat_last_bw") || "75");
@@ -691,19 +721,14 @@
       };
 
       // Update local daily running sum & offline vault
-      if (!pickedDay()) daily.logged = Math.round((daily.logged + added) * 10) / 10;
+      daily.logged = Math.round((daily.logged + added) * 10) / 10;
       saveDailyState(daily);
       const vault = loadVault();
       vault.push(payload);
       localStorage.setItem(VAULT_KEY, JSON.stringify(vault.slice(-40)));
 
       const data = JSON.stringify(payload);
-      if (tg) tg.sendData(data);
-      else {
-        alert("Preview:\n" + data);
-        sessionEntries.length = 0;
-        renderAll();
-      }
+      sendWithToast(data);
     }
 
     renderFoods();

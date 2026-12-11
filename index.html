@@ -678,8 +678,28 @@
 
     const dayPick = document.getElementById("dayPick");
     dayPick.value = todayISO(); dayPick.max = todayISO();
+    // Bot 帶來的近兩週已存資料：換日期時帶入
+    const HIST = {};
+    for (const row of (new URLSearchParams(location.hash.slice(1)).get("h") || "").split(";")) {
+      const f = row.split("~");
+      if (f.length < 9) continue;
+      const n = (x) => (x === "" ? null : parseFloat(x));
+      HIST[f[0]] = { bw: n(f[1]), sleep_quality: n(f[2]), fatigue: n(f[3]), soreness: n(f[4]), stress: n(f[5]), appetite: n(f[6]), p: n(f[7]) || 0, tr: f[8] === "1" };
+    }
+    const curDay = () => dayPick.value || todayISO();
+    const mdLabel = (d) => d.slice(5).replace("-", "/");
+    function sendWithToast(data) {   // 送出後 Telegram 會關掉網頁，先讓人看到已送出
+      let t = document.getElementById("sendToast");
+      if (!t) {
+        t = document.createElement("div"); t.id = "sendToast";
+        t.style.cssText = "position:fixed;left:16px;right:16px;bottom:96px;padding:14px;border-radius:12px;background:#1e2127;border:1px solid #7ae034;color:#f5f6f8;font-size:16px;text-align:center;z-index:99";
+        document.body.appendChild(t);
+      }
+      t.textContent = "已送出，聊天室會回覆「上傳成功」";
+      if (tg) setTimeout(() => tg.sendData(data), 700); else alert("Preview:\n" + data);
+    }
     function pickedDay() { return dayPick.value && dayPick.value < todayISO() ? dayPick.value : null; }
-    dayPick.addEventListener("change", () => { dayPick.classList.toggle("past", !!pickedDay()); updateSubmit(); });
+    dayPick.addEventListener("change", () => { dayPick.classList.toggle("past", !!pickedDay()); applyDay(); });
     updateClock();
     setInterval(updateClock, 15000);
 
@@ -735,6 +755,26 @@
         state.bwActive = true;
       }
     })();
+
+    const SCORE_KEYS = ["sleep_quality", "fatigue", "soreness", "stress", "appetite"];
+    function applyDay() {   // 換日期：帶入那天已存的分數與體重，沒有就清空
+      const h = HIST[curDay()];
+      state.scores = {};
+      if (h) for (const k of SCORE_KEYS) if (h[k]) state.scores[k] = h[k];
+      const bwEl = document.getElementById("bwInput");
+      if (h && h.bw) { bwEl.value = h.bw.toFixed(1); state.bwActive = true; }
+      else if (curDay() !== todayISO()) { state.bwActive = false; }
+      state.training_day = h && h.tr ? true : null;
+      refreshWeight();
+      renderMetrics();
+    }
+    function sameAsSaved(pl) {
+      const h = HIST[curDay()];
+      if (!h) return false;
+      const keys = [...SCORE_KEYS, "bodyweight"].filter((k) => pl[k] !== undefined);
+      return keys.length > 0 && !pl.sleep_h && !pl.soreness_region &&
+        keys.every((k) => (k === "bodyweight" ? h.bw : h[k]) === pl[k]);
+    }
 
     function currentTargetG() {
       const bw = parseFloat(document.getElementById("bwInput").value);
@@ -955,7 +995,10 @@
       const pl = buildPayload(); const count = Object.keys(pl).length - 3 - (pl.day ? 1 : 0);
       const btn = document.getElementById("submitBtn");
       btn.disabled = count <= 0;
-      btn.textContent = count > 0 ? (pickedDay() ? `補登 ${pickedDay().slice(5).replace("-", "/")} 紀錄` : "儲存今日紀錄") : "請至少填寫一項資料";
+      const had = !!HIST[curDay()], same = sameAsSaved(pl);
+      if (same) btn.disabled = true;
+      btn.textContent = count <= 0 ? "請至少填寫一項資料" : same ? `${mdLabel(curDay())} 已上傳，改了才需要送出`
+        : had ? `更新 ${mdLabel(curDay())} 資料` : pickedDay() ? `補登 ${mdLabel(curDay())} 紀錄` : "儲存今日紀錄";
     }
 
     function submitCheckin() {
@@ -970,11 +1013,7 @@
       saveVault(vault);
 
       const data = JSON.stringify(payload);
-      if (tg) {
-        tg.sendData(data);
-      } else {
-        alert("Preview:\n" + data);
-      }
+      sendWithToast(data);
     }
 
     renderVaultBar();

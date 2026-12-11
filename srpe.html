@@ -387,7 +387,7 @@
   const dayPick = document.getElementById("dayPick");
   dayPick.value = todayISO(); dayPick.max = todayISO();
   function pickedDay() { return dayPick.value && dayPick.value < todayISO() ? dayPick.value : null; }
-  dayPick.addEventListener("change", () => { dayPick.classList.toggle("past", !!pickedDay()); prefill(); });
+  dayPick.addEventListener("change", () => { dayPick.classList.toggle("past", !!pickedDay()); autoKind(); });
   function updateClock() { const d = new Date(); document.getElementById("clockLabel").textContent = `${p2(d.getHours())}:${p2(d.getMinutes())}`; }
   updateClock(); setInterval(updateClock, 15000);
   const DESC = { 1: "很輕鬆", 2: "輕鬆", 3: "還好", 4: "有點累", 5: "累", 6: "累", 7: "很累", 8: "很累", 9: "快到極限", 10: "極限，完全榨乾" };
@@ -430,7 +430,6 @@
     SAVED[`${d}.${k}`] = [parseFloat(r), parseInt(m, 10)];
     if (!sportList().includes(k) && !localStorage.getItem(SPORT_KEY)) saveSports([...sportList(), k]);   // 第一次開：把記過的運動列出來
   }
-  renderKinds();
   const curDay = () => dayPick.value || todayISO();
   function savedNow() { return kind ? SAVED[`${curDay()}.${kind}`] : null; }
   function prefill() {   // 換日期或類型：有舊紀錄就帶入原本的選擇
@@ -439,6 +438,20 @@
     render();
   }
   function setKind(k) { kind = k; prefill(); }
+  function autoKind() {   // 換日期：自動選那天記過的第一項，直接看到原本的選擇
+    const k = Object.keys(SAVED).find((x) => x.startsWith(curDay() + "."));
+    if (k) setKind(k.slice(curDay().length + 1)); else { kind = ""; rpe = 0; document.getElementById("minIn").value = ""; render(); }
+  }
+  function sendWithToast(data) {
+    let t = document.getElementById("sendToast");
+    if (!t) {
+      t = document.createElement("div"); t.id = "sendToast";
+      t.style.cssText = "position:fixed;left:16px;right:16px;bottom:96px;padding:14px;border-radius:12px;background:#1e2127;border:1px solid #7ae034;color:#f5f6f8;font-size:16px;text-align:center;z-index:99";
+      document.body.appendChild(t);
+    }
+    t.textContent = "已送出，聊天室會回覆「上傳成功」";
+    if (tg) setTimeout(() => tg.sendData(data), 700); else alert("Preview:\n" + data);
+  }
   document.getElementById("rpeGrid").innerHTML = Array.from({ length: 10 }, (_, i) => `<button type="button" class="rpe-btn" data-v="${i + 1}" onclick="setRpe(${i + 1})">${i + 1}</button>`).join("");
   document.getElementById("minChips").innerHTML = [60, 90, 120, 150, 180].map((m) => `<button type="button" class="chip" data-v="${m}" onclick="setMin(${m})">${m}</button>`).join("");
   function setRpe(v) { rpe = v; render(); }
@@ -465,8 +478,10 @@
     const mins = parseInt(document.getElementById("minIn").value, 10) || 0;
     const payload = { kind: "gym_rat_srpe", type: kind.startsWith("other~") ? "other" : kind, name: kind.startsWith("other~") ? kind.slice(6) : "", rpe, minutes: mins, day: pickedDay() || todayISO() };
     const data = JSON.stringify(payload);
-    if (tg) tg.sendData(data); else alert("Preview:\n" + data);
+    sendWithToast(data);
   }
+  renderKinds();
+  autoKind();
 </script>
 </body>
 </html>
