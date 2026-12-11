@@ -266,6 +266,24 @@
     }
     .add-btn:active { background: var(--surface-press); }
 
+    .picker { margin-top: 10px; padding: 12px; border-radius: 11px; border: 1px solid var(--hairline-strong); background: var(--surface); }
+    .picker-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+    .picker-name { font-size: 16px; font-weight: 600; }
+    .picker-rule { font-size: 13px; color: var(--fg-secondary); }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .chip { padding: 9px 13px; border-radius: 9px; border: 1px solid var(--hairline-strong); background: var(--surface-raised); color: var(--fg); font: inherit; font-size: 15px; cursor: pointer; }
+    .chip.on { border-color: var(--brand); color: var(--brand); }
+    .pk-unit { align-self: center; font-size: 15px; color: var(--fg-secondary); }
+    .pk-out { align-self: center; flex: 1; text-align: right; font-size: 15px; font-weight: 600; color: var(--brand); }
+    .picker-foot { display: flex; justify-content: space-between; margin-top: 10px; }
+    .newfood { margin-top: 12px; }
+    .newfood summary { font-size: 14px; color: var(--fg-secondary); cursor: pointer; }
+    .nf-rule { align-items: center; font-size: 14px; color: var(--fg-secondary); }
+    .field-s { width: 68px; text-align: center; padding: 9px 6px; }
+    .add-btn.wide { flex: 1; padding: 11px; }
+    .nf-hint { margin-top: 8px; font-size: 12px; color: var(--fg-muted); }
+    .food-btn { flex-direction: column; align-items: flex-start; gap: 3px; }
+    .food-g { font-size: 12px; font-weight: 500; color: var(--fg-muted); }
     /* Session log items */
     .log-list {
       display: flex;
@@ -365,19 +383,32 @@
       <span class="section-label">常見品項</span>
       <span class="text-btn num" id="sessionAddLabel">本次 +0 g</span>
     </div>
-    <div class="food-grid num">
-      <button type="button" class="food-btn" onclick="addEntry(25, '乳清蛋白')"><span class="food-name">乳清蛋白</span><span class="food-g">+25g</span></button>
-      <button type="button" class="food-btn" onclick="addEntry(30, '雞胸肉')"><span class="food-name">雞胸肉</span><span class="food-g">+30g</span></button>
-      <button type="button" class="food-btn" onclick="addEntry(40, '牛排 / 肉排')"><span class="food-name">牛排 / 肉排</span><span class="food-g">+40g</span></button>
-      <button type="button" class="food-btn" onclick="addEntry(20, '無糖豆漿 / 優格')"><span class="food-name">豆漿 / 優格</span><span class="food-g">+20g</span></button>
-      <button type="button" class="food-btn" onclick="addEntry(14, '兩顆全蛋')"><span class="food-name">兩顆全蛋</span><span class="food-g">+14g</span></button>
-      <button type="button" class="food-btn" onclick="addEntry(10, '零星補充')"><span class="food-name">零星補充</span><span class="food-g">+10g</span></button>
+    <div class="food-grid num" id="foodGrid"></div>
+    <div class="picker" id="picker" hidden>
+      <div class="picker-head"><span class="picker-name" id="pkName"></span><span class="picker-rule num" id="pkRule"></span></div>
+      <div class="chips num" id="pkChips"></div>
+      <div class="custom-row">
+        <input id="pkAmt" class="field field-g num" type="number" step="any" inputmode="decimal" oninput="pickerPreview()" />
+        <span class="pk-unit" id="pkUnit"></span>
+        <span class="pk-out num" id="pkOut"></span>
+        <button type="button" class="add-btn" onclick="pickerAdd()">加入</button>
+      </div>
+      <div class="picker-foot"><button type="button" class="text-btn" id="pkDel" onclick="deleteFood()">刪除這個品項</button><button type="button" class="text-btn" onclick="closePicker()">收起</button></div>
     </div>
-    <div class="custom-row">
-      <input id="customG" class="field field-g num" type="number" step="1" inputmode="decimal" placeholder="克數" />
-      <input id="customNote" class="field field-note" type="text" placeholder="自訂品項（選填）" />
-      <button type="button" class="add-btn" onclick="addCustom()">加入</button>
-    </div>
+    <details class="newfood">
+      <summary>新增常吃品項</summary>
+      <div class="custom-row">
+        <input id="nfName" class="field field-note" type="text" placeholder="名稱，例：鮮奶" />
+      </div>
+      <div class="custom-row nf-rule num">
+        <span>每</span><input id="nfPer" class="field field-s" type="number" step="any" inputmode="decimal" value="100" />
+        <select id="nfUnit" class="field field-s"><option>g</option><option>ml</option><option>份</option><option>匙</option><option>顆</option><option>杯</option></select>
+        <span>含</span><input id="nfPro" class="field field-s" type="number" step="any" inputmode="decimal" placeholder="3.2" />
+        <span>g 蛋白質</span>
+      </div>
+      <div class="custom-row"><button type="button" class="add-btn wide" onclick="saveFood()">存起來</button></div>
+      <div class="nf-hint">看營養標示填一次就好，之後點品項選份量。只存在這支手機。</div>
+    </details>
   </section>
 
   <section class="section" aria-label="本次新增明細">
@@ -475,14 +506,80 @@
       renderAll();
     }
 
-    function addCustom() {
-      const gEl = document.getElementById("customG");
-      const nEl = document.getElementById("customNote");
-      const g = parseFloat(gEl.value);
-      if (isNaN(g) || g <= 0 || g > 500) return;
-      addEntry(g, nEl.value.trim() || "自訂品項");
-      gEl.value = "";
-      nEl.value = "";
+    // 品項：每 per 單位含 pro g 蛋白質；opts 是常用份量
+    const BUILTIN = [
+      { id: "whey", name: "乳清蛋白", unit: "匙", per: 1, pro: 25, opts: [1, 1.5, 2] },
+      { id: "chicken", name: "雞胸肉", unit: "g", per: 100, pro: 20, opts: [100, 200, 300, 400] },
+      { id: "steak", name: "牛排（熟重）", unit: "g", per: 100, pro: 25, opts: [150, 200, 300, 400] },
+      { id: "soy", name: "無糖豆漿", unit: "ml", per: 100, pro: 3.5, opts: [250, 400, 500, 1000] },
+      { id: "clam", name: "蛤蜊肉", unit: "g", per: 150, pro: 30, opts: [150, 300, 450] },
+      { id: "egg", name: "全蛋", unit: "顆", per: 1, pro: 7, opts: [1, 2, 3, 4] },
+      { id: "misc", name: "直接填蛋白質", unit: "g 蛋白質", per: 1, pro: 1, opts: [5, 10, 15, 20] },
+    ];
+    const FOOD_KEY = "gym_rat_custom_foods_v1";
+    function customFoods() { try { return JSON.parse(localStorage.getItem(FOOD_KEY) || "[]"); } catch { return []; } }
+    function allFoods() { return [...BUILTIN.slice(0, -1), ...customFoods(), BUILTIN[BUILTIN.length - 1]]; }
+    const r1 = (x) => Math.round(x * 10) / 10;
+    const ruleText = (f) => f.id === "misc" ? "直接輸入克數" : `每 ${f.per} ${f.unit} 約 ${f.pro} g`;
+    let picked = null;
+
+    function renderFoods() {
+      document.getElementById("foodGrid").innerHTML = allFoods().map((f) =>
+        `<button type="button" class="food-btn" onclick="openPicker('${f.id}')"><span class="food-name">${f.name}</span><span class="food-g">${ruleText(f)}</span></button>`).join("");
+    }
+    function openPicker(id) {
+      picked = allFoods().find((f) => f.id === id);
+      if (!picked) return;
+      document.getElementById("picker").hidden = false;
+      document.getElementById("pkName").textContent = picked.name;
+      document.getElementById("pkRule").textContent = ruleText(picked);
+      document.getElementById("pkUnit").textContent = picked.unit;
+      document.getElementById("pkDel").style.visibility = picked.custom ? "visible" : "hidden";
+      const opts = picked.opts || [picked.per, picked.per * 2, picked.per * 3];
+      document.getElementById("pkChips").innerHTML = opts.map((v) =>
+        `<button type="button" class="chip" data-v="${v}" onclick="pickAmt(${v})">${v} ${picked.unit}</button>`).join("");
+      pickAmt(opts[0]);
+      document.getElementById("picker").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+    function pickAmt(v) {
+      document.getElementById("pkAmt").value = v;
+      pickerPreview();
+    }
+    function pickerGrams() {
+      const amt = parseFloat(document.getElementById("pkAmt").value);
+      return picked && amt > 0 ? r1(amt / picked.per * picked.pro) : 0;
+    }
+    function pickerPreview() {
+      const amt = document.getElementById("pkAmt").value;
+      document.querySelectorAll("#pkChips .chip").forEach((c) => c.classList.toggle("on", c.dataset.v === amt));
+      const g = pickerGrams();
+      document.getElementById("pkOut").textContent = g ? `= ${g} g 蛋白質` : "";
+    }
+    function pickerAdd() {
+      const g = pickerGrams();
+      if (!g || g > 500) return;
+      const amt = document.getElementById("pkAmt").value;
+      addEntry(g, picked.id === "misc" ? "零星補充" : `${picked.name} ${amt}${picked.unit}`);
+      closePicker();
+    }
+    function closePicker() { document.getElementById("picker").hidden = true; picked = null; }
+    function saveFood() {
+      const name = document.getElementById("nfName").value.trim();
+      const per = parseFloat(document.getElementById("nfPer").value);
+      const pro = parseFloat(document.getElementById("nfPro").value);
+      const unit = document.getElementById("nfUnit").value;
+      if (!name || !(per > 0) || !(pro > 0)) return;
+      const list = customFoods().filter((f) => f.name !== name);
+      list.push({ id: "c" + Date.now(), name, unit, per, pro, custom: true });
+      localStorage.setItem(FOOD_KEY, JSON.stringify(list));
+      document.getElementById("nfName").value = ""; document.getElementById("nfPro").value = "";
+      document.querySelector(".newfood").open = false;
+      renderFoods();
+    }
+    function deleteFood() {
+      if (!picked || !picked.custom) return;
+      localStorage.setItem(FOOD_KEY, JSON.stringify(customFoods().filter((f) => f.id !== picked.id)));
+      closePicker(); renderFoods();
     }
 
     function removeEntry(idx) {
@@ -609,6 +706,7 @@
       }
     }
 
+    renderFoods();
     renderAll();
   </script>
 </body>
